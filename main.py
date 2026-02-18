@@ -18,17 +18,17 @@ from joystick_screen import JoystickScreen
 
 
 # TODO Lesson 5: Uncomment lines below
-# from dpeaDPi.DPiComputer import DPiComputer
-# from dpeaDPi.DPiStepper import *
+from dpeaDPi.DPiComputer import DPiComputer
+from dpeaDPi.DPiStepper import *
 
-# dpiStepper = DPiStepper()
-# dpiStepper.setBoardNumber(0)
-# if not dpiStepper.initialize():
-# print("Communication with the DPiStepper board failed.")
+dpiStepper = DPiStepper()
+dpiStepper.setBoardNumber(0)
+if not dpiStepper.initialize():
+    print("Communication with the DPiStepper board failed.")
 
-# dpiComputer = DPiComputer()
-# if not dpiComputer.initialize():
-# print("Communication with the DPiComputer board failed.")
+dpiComputer = DPiComputer()
+if not dpiComputer.initialize():
+    print("Communication with the DPiComputer board failed.")
 # -------------------------------------------------------------
 
 
@@ -43,12 +43,10 @@ class MotorButtonsGUI(App):
         :return: Kivy Screen Manager instance
         """
         Builder.load_file('main.kv')
-        # TODO: Load the joystick_screen.kv file here when ready
         Builder.load_file('joystick_screen.kv')
 
         sm = ScreenManager()
         sm.add_widget(MainScreen(name='main'))
-        # TODO: add a JoystickScreen widget here
         sm.add_widget(JoystickScreen(name='joystick'))
         sm.add_widget(PassCodeScreen(name='passCode'))
         sm.add_widget(AdminScreen(name='admin'))
@@ -66,7 +64,6 @@ class MainScreen(Screen):
     Class to handle the main screen and its associated touch events
     """
     # Variables for the Main Screen
-    # TODO: Add more variables here as you see fit.
     counter = 0
     servo_scheduled = False
     stepper_scheduled = False
@@ -84,7 +81,6 @@ class MainScreen(Screen):
         """
 
         print("Call to counter_action")
-        # TODO: increase the text in the counter button by 1
         self.counter += 1
         self.ids.counter_button.text = str(self.counter)
 
@@ -98,9 +94,6 @@ class MainScreen(Screen):
             It results in a call being placed to servo_motor_listener
             Called by a Kivy button
         """
-        #TODO: Test the functionality of this button on your GUI. 
-        #   You should be able to toggle the servo motor action on and off
-        #TODO: Find the bug in this code
         print("Call to schedule_servo_motor")
         self.servo_scheduled = not self.servo_scheduled
 
@@ -112,6 +105,7 @@ class MainScreen(Screen):
 
         else:
             Clock.unschedule(self.servo_motor_listener)
+            dpiComputer.writeServo(0, 90)
             self.ids.servo_motor_button.fill_color = 'red'
             self.ids.servo_motor_button.text = 'Servo OFF'
             print("Unscheduled servo motor")
@@ -127,6 +121,15 @@ class MainScreen(Screen):
 
         print("Call to servo_motor_listener")
 
+        value = dpiComputer.readDigitalIn(dpiComputer.IN_CONNECTOR__IN_0)
+
+        if value == 0:
+            dpiComputer.writeServo(0, 0)
+        else:
+            dpiComputer.writeServo(0, 180)
+
+        # dpiComputer.writeServo(0, 90)
+
         # if switch is pressed:
         # TODO Lesson 5: Move servo one direction
         # else:
@@ -141,8 +144,6 @@ class MainScreen(Screen):
 
         print("Call to schedule_stepper_motor")
 
-        # TODO: Schedule/unschedule the Kivy Clock to run stepper_motor_listener
-        # TODO: Change the color and text of the stepper power button to indicate the status of the motor
         self.stepper_scheduled = not self.stepper_scheduled
 
         if self.stepper_scheduled:
@@ -153,6 +154,8 @@ class MainScreen(Screen):
 
         else:
             Clock.unschedule(self.stepper_motor_listener)
+            dpiStepper.decelerateToAStop(0)
+            dpiStepper.enableMotors(False)
             self.ids.stepper_motor_button.fill_color = 'red'
             self.ids.stepper_motor_button.text = 'Stepper OFF'
             print("Unscheduled stepper motor")
@@ -174,9 +177,25 @@ class MainScreen(Screen):
         value = self.ids.position.value
         is_zero = (value == 0)
 
-
         # TODO Lesson 5: If zero, decelerate, stop, and disable
+        if is_zero:
+            # decelerate, stop, and disable
+            dpiStepper.decelerateToAStop(0)
+            dpiStepper.enableMotors(False)
+
         # TODO Lesson 5: If positive, spin stepper CW. Speed should increase with slider.
+        else:
+            dpiStepper.enableMotors(True)
+            max_speed = 6
+            curr_speed = (abs(value) / 100) * max_speed
+            self.set_motor_speed_by_revs_per_sec(curr_speed)
+
+            if value > 0:
+                dpiStepper.moveToRelativePositionInSteps(0, 1000000, False)
+            else:
+                dpiStepper.moveToRelativePositionInSteps(0, -1000000, False)
+
+
         # TODO Lesson 5: If negative, spin stepper CCW. Speed should increase with slider.
         # TODO Lesson 5: Utilize the helper function below to clean up your motor control code
 
@@ -190,7 +209,6 @@ class MainScreen(Screen):
         dpiStepper.setAccelerationInStepsPerSecondPerSecond(stepper_num, accel_steps_per_second_per_second)
 
     def switch_screen(self):
-        # TODO: set the screen manager's current screen to be the joystick screen
         self.manager.current = 'joystick'
 
         print("Triggered switch to Joystick Screen")
